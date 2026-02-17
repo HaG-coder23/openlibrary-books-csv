@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>جستجوی کتاب | OpenLibrary</title>
+  <style>
+    :root{
+      --text:#0b0b0b;
+      --muted:#6b7280;
+      --border:#e5e7eb;
+      --bg:#ffffff;
+      --soft:#fafafa;
+      --shadow: 0 8px 30px rgba(0,0,0,.06);
+      --radius: 14px;
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, "Noto Sans", "Vazirmatn", sans-serif;
+      line-height:1.6;
+    }
+
+    .container{
+      max-width: 980px;
+      margin: 48px auto;
+      padding: 0 18px;
+    }
+
+    header{
+      margin-bottom: 22px;
+    }
+
+    h1{
+      font-size: 40px;
+      letter-spacing: -0.5px;
+      margin: 0 0 8px 0;
+      font-weight: 800;
+    }
+
+    .subtitle{
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .panel{
+      border:1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      background: var(--bg);
+      box-shadow: var(--shadow);
+      margin: 18px 0 26px;
+    }
+
+    .row{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+
+    .field{
+      flex: 1 1 320px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--soft);
+    }
+
+    .field input{
+      width:100%;
+      border:none;
+      outline:none;
+      background: transparent;
+      font-size: 16px;
+      padding: 4px 0;
+    }
+
+    .btn{
+      border:1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      padding: 10px 14px;
+      cursor:pointer;
+      font-weight: 600;
+      font-size: 15px;
+      transition: transform .05s ease, background .15s ease;
+    }
+    .btn:active{ transform: translateY(1px); }
+    .btn:hover{ background: var(--soft); }
+    .btn:disabled{
+      opacity: .55;
+      cursor: not-allowed;
+    }
+
+    .meta{
+      margin-top: 10px;
+      display:flex;
+      gap: 10px;
+      flex-wrap:wrap;
+      align-items:center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .chip{
+      border:1px solid var(--border);
+      background: var(--soft);
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+
+    .results{
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .card{
+      border:1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      background: var(--bg);
+      transition: transform .08s ease, box-shadow .12s ease;
+    }
+    .card:hover{
+      transform: translateY(-1px);
+      box-shadow: var(--shadow);
+    }
+
+    .title{
+      margin:0;
+      font-size: 18px;
+      font-weight: 750;
+      line-height: 1.35;
+    }
+
+    .small{
+      margin: 6px 0 0 0;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    a{
+      color: inherit;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(0,0,0,.18);
+    }
+    a:hover{
+      border-bottom-color: rgba(0,0,0,.55);
+    }
+
+    footer{
+      margin-top: 34px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .right{
+      margin-inline-start:auto;
+    }
+
+    @media (max-width: 520px){
+      h1{ font-size: 32px; }
+      .btn{ width:100%; }
+      .field{ flex: 1 1 auto; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <header>
+      <h1>جستجوی کتاب</h1>
+      <p class="subtitle">با OpenLibrary Search API — نام کتاب را وارد کن و جستجو را بزن.</p>
+    </header>
+
+    <section class="panel" aria-label="Search panel">
+      <div class="row">
+        <div class="field" title="Search query">
+          <span style="color:var(--muted);font-size:14px;">🔎</span>
+          <input id="query" type="text" placeholder="مثلاً: python" autocomplete="off" />
+        </div>
+
+        <button id="btn" class="btn">جستجو</button>
+
+        <span class="right chip" id="countChip" style="display:none;"></span>
+      </div>
+
+      <div class="meta">
+        <span id="status" class="chip">آماده</span>
+        <span class="chip">limit: <strong id="limitLabel">20</strong></span>
+        <span class="chip">endpoint: <a href="https://openlibrary.org/dev/docs/api/search" target="_blank" rel="noreferrer">docs</a></span>
+      </div>
+
+      <div class="results" id="results"></div>
+    </section>
+
+    <footer>
+      ساخته شده برای تسک Day 3 • OpenLibrary
+    </footer>
+  </main>
+
+  <script>
+    const ENDPOINT = "https://openlibrary.org/search.json";
+    const LIMIT = 20;
+
+    const queryInput = document.getElementById("query");
+    const btn = document.getElementById("btn");
+    const statusEl = document.getElementById("status");
+    const resultsEl = document.getElementById("results");
+    const countChip = document.getElementById("countChip");
+    const limitLabel = document.getElementById("limitLabel");
+    limitLabel.textContent = String(LIMIT);
+
+    function setStatus(text){ statusEl.textContent = text; }
+
+    function escapeHtml(str){
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#039;"
+      }[m]));
+    }
+
+    function openLibraryWorkUrl(key){
+      // key looks like "/works/OLxxxxW"
+      if(!key) return null;
+      return "https://openlibrary.org" + key;
+    }
+
+    function clear(){
+      resultsEl.innerHTML = "";
+      countChip.style.display = "none";
+      countChip.textContent = "";
+    }
+
+    function render(docs){
+      clear();
+
+      if(!Array.isArray(docs) || docs.length === 0){
+        resultsEl.innerHTML = `
+          <div class="card">
+            <p class="title">نتیجه‌ای پیدا نشد.</p>
+            <p class="small">عبارت دیگری را امتحان کن.</p>
+          </div>
+        `;
+        return;
+      }
+
+      countChip.style.display = "inline-block";
+      countChip.textContent = `نمایش ${docs.length} نتیجه`;
+
+      for(const d of docs){
+        const title = d.title ?? "(بدون عنوان)";
+        const authors = Array.isArray(d.author_name) ? d.author_name.join(", ") : "نامشخص";
+        const year = d.first_publish_year ?? "—";
+        const url = openLibraryWorkUrl(d.key);
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const safeTitle = escapeHtml(title);
+        const safeAuthors = escapeHtml(authors);
+        const safeYear = escapeHtml(year);
+
+        const titleHtml = url
+          ? `<a href="${url}" target="_blank" rel="noreferrer">${safeTitle}</a>`
+          : safeTitle;
+
+        card.innerHTML = `
+          <p class="title">${titleHtml}</p>
+          <p class="small">نویسنده: ${safeAuthors} • سال: ${safeYear}</p>
+        `;
+
+        resultsEl.appendChild(card);
+      }
+    }
+
+    async function search(){
+      const q = queryInput.value.trim();
+      if(!q){
+        setStatus("لطفاً یک عبارت وارد کن.");
+        clear();
+        return;
+      }
+
+      btn.disabled = true;
+      setStatus("در حال جستجو...");
+      clear();
+
+      try{
+        const url = new URL(ENDPOINT);
+        url.searchParams.set("q", q);
+        url.searchParams.set("limit", String(LIMIT));
+
+        const res = await fetch(url.toString(), {
+          headers: { "Accept": "application/json" }
+        });
+
+        if(!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+
+        const data = await res.json();
+        render(data.docs);
+        setStatus("انجام شد ✅");
+      }catch(err){
+        console.error(err);
+        setStatus("خطا در درخواست ❌");
+        resultsEl.innerHTML = `
+          <div class="card">
+            <p class="title">خطا</p>
+            <p class="small">${escapeHtml(err?.message ?? err)}</p>
+          </div>
+        `;
+      }finally{
+        btn.disabled = false;
+      }
+    }
+
+    btn.addEventListener("click", search);
+    queryInput.addEventListener("keydown", (e) => {
+      if(e.key === "Enter") search();
+    });
+  </script>
+</body>
+</html>
